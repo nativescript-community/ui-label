@@ -5,6 +5,26 @@
 import { Color, Label as TNLabel } from '@nativescript/core';
 import { Property } from '@nativescript/core/ui/core/properties';
 /**
+ * The properties of the Label, settable as attributes from a template (and from css for the `@cssProperty` ones).
+ * The svelte 5 element attributes are built from it, see `svelte5`.
+ */
+export interface LabelProperties {
+    /**
+     * Gets or sets html string for the Label.
+     */
+    html: any; // can be string but also native NSAttributedString or android spannable
+
+    verticalTextAlignment: VerticalTextAlignment;
+    lineBreak: LineBreak;
+    linkColor: string | Color;
+    linkUnderline: boolean;
+    selectable: boolean;
+    autoFontSize: boolean;
+    autoFontSizeStep: number;
+    minFontSize: number;
+    maxFontSize: number;
+}
+/**
  * Represents a label with html content. Use this component instead WebView when you want to show just static HTML content.
  * [iOS support](https://developer.apple.com/library/ios/documentation/UIKit/Reference/NSAttributedString_UIKit_Additions/#//apple_ref/occ/instm/NSAttributedString/initWithData:options:documentAttributes:error:)
  * [android support](http://developer.android.com/reference/android/text/Html.html)
@@ -21,25 +41,11 @@ export declare class Label extends TNLabel {
     ios: any /* UITextView */;
 
     /**
-     * Gets or sets html string for the Label.
-     */
-    html: any; // can be string but also native NSAttributedString or android spannable
-
-    /**
      * Gets or sets string for the Label.
      */
     text: any; // can be string but also native NSAttributedString or android spannable
-
-    verticalTextAlignment: VerticalTextAlignment;
-    lineBreak: LineBreak;
-    linkColor: string | Color;
-    linkUnderline: boolean;
-    selectable: boolean;
-    autoFontSize: boolean;
-    autoFontSizeStep: number;
-    minFontSize: number;
-    maxFontSize: number;
 }
+export interface Label extends LabelProperties {}
 export type VerticalTextAlignment = 'initial' | 'top' | 'middle' | 'bottom' | 'center';
 export type LineBreak = 'end' | 'start' | 'middle' | 'none';
 
