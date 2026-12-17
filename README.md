@@ -49,6 +49,7 @@
 * [Configuration](#configuration)
 	* [Angular](#angular)
 	* [Vue](#vue)
+	* [Svelte 5](#svelte-5)
 	* [Properties](#properties)
 * [Improvements](#improvements)
 	* [Examples:](#examples)
@@ -186,6 +187,37 @@ export default Vue.extend({
 });
 </script>
 ```
+
+### Svelte 5
+
+With `@nativescript-community/svelte-native` >= 5, one import registers the `label` tag (it replaces the core `label`) and types its attributes in svelte-check:
+
+```ts
+import { register } from '@nativescript-community/ui-label/svelte5';
+
+register();
+```
+
+The attributes (`html`, `linkColor`, `autoFontSize`, `maxLines`, `on:linkTap`...) are then typed on `<label>`. The plugin is only loaded when the tag is first used.
+
+To use the label under another name, register it yourself and declare the tag with the exported `LabelAttributes`:
+
+```ts
+import { registerNativeViewElement } from '@nativescript-community/svelte-native/dom';
+import type { LabelAttributes } from '@nativescript-community/ui-label/svelte5';
+
+registerNativeViewElement('htmlLabel', () => require('@nativescript-community/ui-label').Label);
+
+declare global {
+    namespace svelteNative.JSX {
+        interface IntrinsicElements {
+            htmlLabel: LabelAttributes;
+        }
+    }
+}
+```
+
+Registration is case insensitive. For the types, declare the key as you write the tag: `htmlLabel` types `<htmlLabel>` (and `<htmllabel>` with svelte-native >= 5), `htmllabel` types only `<htmllabel>`.
 
 ### Properties
 
