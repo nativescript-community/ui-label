@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.1.0](https://github.com/nativescript-community/ui-label/compare/v2.0.5...v2.1.0) (2026-12-17)
+
+### Features
+
+* **svelte5:** add `register()` and export the label attributes type ([d9b5840](https://github.com/nativescript-community/ui-label/commit/d9b5840730a4dfe5ba192179a44b224646634154))
+* **svelte5:** type the label element attributes from `LabelProperties` ([a299311](https://github.com/nativescript-community/ui-label/commit/a299311b0cf3965d739be31813f2198ff7a19231))
+
 ## [2.0.5](https://github.com/nativescript-community/ui-label/compare/v2.0.4...v2.0.5) (2026-11-01)
 
 ### Bug Fixes
