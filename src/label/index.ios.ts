@@ -830,6 +830,39 @@ export class Label extends LabelBase {
         }
     }
 
+    private setNativeMaxLines(textView: NLabelTextView | NLabel, lines: number) {
+        if (textView instanceof NLabelTextView) {
+            textView.textContainer.maximumNumberOfLines = lines;
+        } else {
+            textView.numberOfLines = lines;
+        }
+    }
+
+    /** the text wrapped without a line limit takes no more lines than allowed (and fits the height when there is one) */
+    private fitsInLines(textView: NLabelTextView | NLabel, width: number, maxLines: number, maxHeight?: number) {
+        const limitedHeight = textView.sizeThatFits(CGSizeMake(width, Number.MAX_SAFE_INTEGER)).height;
+        this.setNativeMaxLines(textView, 0);
+        const fullHeight = textView.sizeThatFits(CGSizeMake(width, Number.MAX_SAFE_INTEGER)).height;
+        this.setNativeMaxLines(textView, maxLines);
+        return fullHeight <= limitedHeight + 1 && (maxHeight === undefined || limitedHeight <= maxHeight);
+    }
+
+    /** the biggest size from maxFontSize down to minFontSize that fits maxLines, the smallest one is left to the ellipsis */
+    private fitFontToLines(textView: NLabelTextView | NLabel, baseFont: UIFont, width: number, maxLines: number, maxHeight: number | undefined, updateFontSize: (font: UIFont) => void) {
+        const maxSize = this.maxFontSize || 200;
+        const minSize = Math.min(this.minFontSize || 12, maxSize);
+        const stepSize = this.autoFontSizeStep || 2;
+        let size = maxSize;
+        let font = baseFont.fontWithSize(size);
+        updateFontSize(font);
+        while (size > minSize && !this.fitsInLines(textView, width, maxLines, maxHeight)) {
+            size = Math.max(size - stepSize, minSize);
+            font = baseFont.fontWithSize(size);
+            updateFontSize(font);
+        }
+        return font;
+    }
+
     updateAutoFontSize({ force = false, height, onlyMeasure = false, textView, width }: { textView: NLabelTextView | NLabel; width?; height?; force?: boolean; onlyMeasure?: boolean }) {
         if (!this.mCanUpdateAutoFontSize) {
             this.mNeedAutoFontSizeComputation = true;
@@ -842,7 +875,10 @@ export class Label extends LabelBase {
             const textViewSize = NLabelUtils.insetWithRectUIEdgeInsets(textView.bounds, textView.padding).size;
             const fixedWidth = Math.ceil(width !== undefined ? width : textViewSize.width);
             const fixedHeight = Math.ceil(height !== undefined ? height : textViewSize.height);
-            if (fixedWidth === 0 || fixedHeight === 0) {
+            const maxLines = textView instanceof NLabelTextView ? textView.textContainer?.maximumNumberOfLines : textView.numberOfLines;
+            // a text with several lines is fitted to them: a height it is not given does not limit it
+            const fitLines = maxLines > 1;
+            if (fixedWidth === 0 || (fixedHeight === 0 && !fitLines)) {
                 return currentFont;
             }
             const autoSizeKey = fixedWidth + '_' + fixedHeight;
@@ -855,7 +891,6 @@ export class Label extends LabelBase {
             }
             currentFont = textView.font;
             this.mLastAutoSizeKey = autoSizeKey;
-            const nbLines = textView instanceof NLabelTextView ? textView.textContainer?.maximumNumberOfLines : textView.numberOfLines;
             // we need to reset verticalTextAlignment or computation will be wrong
             this.updateVerticalAlignment(false);
 
@@ -873,14 +908,19 @@ export class Label extends LabelBase {
             //first reset the font size
             updateFontSize(expectFont);
             const size = () => {
-                if (nbLines === 1) {
+                if (maxLines === 1) {
                     expectSize = textView.sizeThatFits(CGSizeMake(Number.MAX_SAFE_INTEGER, fixedHeight));
                 } else {
                     expectSize = textView.sizeThatFits(CGSizeMake(fixedWidth, Number.MAX_SAFE_INTEGER));
                 }
             };
-            size();
-            if (expectSize.height > fixedHeight || expectSize.width > fixedWidth) {
+            if (!fitLines) {
+                size();
+            }
+            if (fitLines) {
+                const heightLimit = this.mFixedSize & FixedSize.HEIGHT ? fixedHeight : undefined;
+                expectFont = this.fitFontToLines(textView, expectFont, fixedWidth, maxLines, heightLimit, updateFontSize);
+            } else if (expectSize.height > fixedHeight || expectSize.width > fixedWidth) {
                 const minFontSize = this.minFontSize || 12;
                 while ((expectSize.height > fixedHeight || expectSize.width > fixedWidth) && expectFont.pointSize > minFontSize) {
                     const newFont = expectFont.fontWithSize(expectFont.pointSize - stepSize);

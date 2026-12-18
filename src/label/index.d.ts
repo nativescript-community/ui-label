@@ -19,6 +19,10 @@ export interface LabelProperties {
     linkColor: string | Color;
     linkUnderline: boolean;
     selectable: boolean;
+    /**
+     * Fits the font size between `minFontSize` and `maxFontSize`. With `maxLines` above 1, it is the biggest size
+     * that keeps the text in those lines (the height is measured from it), the smallest one is left to the ellipsis.
+     */
     autoFontSize: boolean;
     autoFontSizeStep: number;
     minFontSize: number;
