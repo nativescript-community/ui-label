@@ -169,6 +169,8 @@ Registration is case insensitive. For the types, declare the key as you write th
 
 -   **linkUnderline**
     Boolean to enable underline for any `<a>` tags inside the `HTMLLabel`.
+-   **autoFontSize**  
+    Fits the font size between `minFontSize` and `maxFontSize` (in steps of `autoFontSizeStep`). With `maxLines` above 1 it is the biggest size that keeps the text in those lines, whatever the height, the smallest one is left to the ellipsis (`lineBreak="end"`). The label then measures its real height.
 -   **linkTap**
     Event to handle taps of any `<a>` tags inside the `HTMLLabel`. Access the `link` property of the event data from the `linkTap` event. See Samples above for example.
 

@@ -13,11 +13,20 @@ import android.text.style.URLSpan;
 import android.text.TextUtils.TruncateAt;
 import android.view.Gravity;
 import android.view.LayoutInflater;
+import android.view.View;
+import android.text.Layout;
+import android.text.StaticLayout;
+import android.text.TextPaint;
+import android.util.TypedValue;
 import androidx.core.widget.TextViewCompat;
 
 public class NSLabel extends TextView {
     static int layoutId = -1;
     private int lineHeight = -1;
+    private boolean autoSizeEnabled = false;
+    private int autoSizeMin = 0;
+    private int autoSizeMax = 0;
+    private int autoSizeStep = 1;
 
     public NSLabel(Context context) {
         super(context);
@@ -42,6 +51,9 @@ public class NSLabel extends TextView {
     @Override
     public void setMaxLines (int maxLines) {
         super.setMaxLines(maxLines);
+        if (autoSizeEnabled) {
+            applyAutoSize();
+        }
     }
 
     @Override
@@ -149,20 +161,101 @@ public class NSLabel extends TextView {
     }
 
     public void enableAutoSize(int minFontSize, int maxFontSize, int step) {
-        TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
-            this,
-            minFontSize, 
-            maxFontSize,
-            step,
-            android.util.TypedValue.COMPLEX_UNIT_DIP
-        );
+        autoSizeEnabled = true;
+        autoSizeMin = minFontSize;
+        autoSizeMax = maxFontSize;
+        autoSizeStep = step;
+        applyAutoSize();
     }
 
     public void disableAutoSize() {
-        TextViewCompat.setAutoSizeTextTypeWithDefaults(
-            this,
-            TextViewCompat.AUTO_SIZE_TEXT_TYPE_NONE
-        );
+        autoSizeEnabled = false;
+        applyAutoSize();
+    }
+
+    // with several lines the size is fitted to them in onMeasure: the framework's auto size only knows the height it is given
+    private boolean fitsInLines() {
+        int maxLines = getMaxLines();
+        return autoSizeEnabled && maxLines > 1 && maxLines != Integer.MAX_VALUE;
+    }
+
+    private void applyAutoSize() {
+        if (autoSizeEnabled && !fitsInLines()) {
+            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                this,
+                autoSizeMin,
+                autoSizeMax,
+                autoSizeStep,
+                TypedValue.COMPLEX_UNIT_DIP
+            );
+        } else {
+            TextViewCompat.setAutoSizeTextTypeWithDefaults(
+                this,
+                TextViewCompat.AUTO_SIZE_TEXT_TYPE_NONE
+            );
+        }
+        requestLayout();
+    }
+
+    private boolean textFits(float sizePx, int width, int maxHeight) {
+        CharSequence text = getText();
+        TextPaint paint = new TextPaint(getPaint());
+        paint.setTextSize(sizePx);
+        StaticLayout layout;
+        if (Build.VERSION.SDK_INT >= 23) {
+            StaticLayout.Builder builder = StaticLayout.Builder.obtain(text, 0, text.length(), paint, width)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setLineSpacing(getLineSpacingExtra(), getLineSpacingMultiplier())
+                .setIncludePad(getIncludeFontPadding())
+                .setBreakStrategy(getBreakStrategy())
+                .setHyphenationFrequency(getHyphenationFrequency());
+            if (Build.VERSION.SDK_INT >= 28) {
+                builder.setUseLineSpacingFromFallbacks(isFallbackLineSpacing());
+            }
+            layout = builder.build();
+        } else {
+            layout = new StaticLayout(text, paint, width, Layout.Alignment.ALIGN_NORMAL, getLineSpacingMultiplier(), getLineSpacingExtra(), getIncludeFontPadding());
+        }
+        return layout.getLineCount() <= getMaxLines() && layout.getHeight() <= maxHeight;
+    }
+
+    // the biggest size from the max down to the min that keeps the text in its lines, the smallest one is left to the ellipsis
+    private void fitTextSize(int width, int maxHeight) {
+        float density = getResources().getDisplayMetrics().density;
+        int step = Math.max(autoSizeStep, 1);
+        int min = Math.min(autoSizeMin, autoSizeMax);
+        int lastIndex = (autoSizeMax - min + step - 1) / step;
+        // a text that fits at a size fits at the smaller ones: the first fitting index is searched by dichotomy
+        int low = 0;
+        int high = lastIndex;
+        while (low < high) {
+            int middle = (low + high) / 2;
+            if (textFits(Math.max(autoSizeMax - middle * step, min) * density, width, maxHeight)) {
+                high = middle;
+            } else {
+                low = middle + 1;
+            }
+        }
+        float best = Math.max(autoSizeMax - low * step, min) * density;
+        if (getTextSize() != best) {
+            super.setTextSize(TypedValue.COMPLEX_UNIT_PX, best);
+        }
+    }
+
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        CharSequence text = getText();
+        if (fitsInLines() && View.MeasureSpec.getMode(widthMeasureSpec) != View.MeasureSpec.UNSPECIFIED && text != null && text.length() > 0) {
+            int width = View.MeasureSpec.getSize(widthMeasureSpec) - getCompoundPaddingLeft() - getCompoundPaddingRight();
+            int maxHeight = Integer.MAX_VALUE;
+            if (View.MeasureSpec.getMode(heightMeasureSpec) != View.MeasureSpec.UNSPECIFIED) {
+                maxHeight = View.MeasureSpec.getSize(heightMeasureSpec) - getCompoundPaddingTop() - getCompoundPaddingBottom();
+            }
+            if (width > 0) {
+                fitTextSize(width, maxHeight);
+            }
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
 
     public void setLabelTextSize(int unit, float size, int minFontSize ,
